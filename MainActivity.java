@@ -7,10 +7,10 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         p = getSharedPreferences("s", 0);
-        getWindow().setBackgroundDrawable(new ColorDrawable(0xC0444448));
-        getWindow().setBackgroundBlurRadius(90);
+        getWindow().setBackgroundDrawable(new ColorDrawable(0xFF0F1012));
+        getWindow().setStatusBarColor(0xFF0F1012); getWindow().setNavigationBarColor(0xFF0F1012);
         WebView w = new WebView(this);
-        w.setBackgroundColor(0);
+        w.setBackgroundColor(0xFF0F1012);
         w.getSettings().setJavaScriptEnabled(true);
         w.addJavascriptInterface(this, "A");
         w.loadUrl("file:///android_asset/ui.html");

@@ -116,12 +116,25 @@ public class SearchService extends AccessibilityService {
                     q.setStrokeWidth(u * .026f); cross(c, u, .5f, .37f, .08f);
                 }
                 if (type == 2) {
-                    cross(c, u, .61f, .5f, .11f);
-                    line(c, u, 1.14f, .55f, 1.18f, .62f); line(c, u, 1.18f, .62f, 1.36f, .37f);
+                    q.setStyle(Paint.Style.FILL); q.setColor(0xA6404040); c.drawCircle(1.53f * u, .5f * u, .54f * u, q);
+                    q.setStyle(Paint.Style.STROKE); q.setColor(Color.WHITE); q.setStrokeWidth(u * .065f);
+                    cross(c, u, .55f, .5f, .13f);
+                    line(c, u, 1.37f, .5f, 1.48f, .63f); line(c, u, 1.48f, .63f, 1.7f, .36f);
                 }
                 if (type == 3) {
-                    q.setStyle(Paint.Style.FILL); q.setColor(0x80303A40); c.drawCircle(u / 2, u / 2, u / 2, q);
-                    q.setStyle(Paint.Style.STROKE); q.setColor(Color.WHITE); q.setStrokeWidth(u * .06f); cross(c, u, .5f, .5f, .14f);
+                    // buram asli: isi halaman di belakang tombol diperkecil lalu dibesarkan lagi
+                    int n = Math.max(1, (int) u / 7);
+                    Bitmap small = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+                    Canvas sc = new Canvas(small); sc.drawColor(Color.WHITE);
+                    if (page != null) {
+                        sc.scale(n / u, n / u); sc.translate(-dp(7) - page.getScrollX(), -dp(7) - page.getScrollY()); page.draw(sc);
+                    }
+                    Path round = new Path(); round.addCircle(u / 2, u / 2, u / 2, Path.Direction.CW);
+                    c.save(); c.clipPath(round);
+                    q.setFilterBitmap(true); c.drawBitmap(small, null, new RectF(0, 0, u, u), q);
+                    c.drawColor(0x8C45484D); c.restore();
+                    postInvalidateDelayed(200);
+                    q.setStyle(Paint.Style.STROKE); q.setColor(Color.WHITE); q.setStrokeWidth(u * .055f); cross(c, u, .5f, .5f, .14f);
                 }
             }
             @Override public boolean onTouchEvent(MotionEvent e) { tx = e.getX(); ty = e.getY(); return super.onTouchEvent(e); }
@@ -164,13 +177,14 @@ public class SearchService extends AccessibilityService {
     }
     void showSelect() {
         if (bubble != null) bubble.hide();
-        float f = p.getInt("circle", 70) / 100f;
-        RectF r = new RectF(sw() * (1 - f) / 2, sh() * (1 - f) / 2, sw() * (1 + f) / 2, sh() * (1 + f) / 2);
+        // ukuran dan posisi awal diukur dari screenshot contoh
+        float bw = sw() * p.getInt("circle2", 90) / 100f, left = (sw() - bw) / 2, top = sh() * .079f;
+        RectF r = new RectF(left, top, left + bw, top + Math.min(bw * 1.15f, sh() * .85f));
         View v = new View(this) {
             final Paint q = new Paint(1); int mode; float px, py;
             @Override protected void onDraw(Canvas c) {
-                q.setStyle(Paint.Style.STROKE); q.setStrokeWidth(dp(4)); q.setColor(0x5C000000);
-                c.drawRoundRect(r, dp(14), dp(14), q);
+                q.setStyle(Paint.Style.STROKE); q.setStrokeWidth(dp(3)); q.setColor(0xA6FFFFFF);
+                c.drawRoundRect(r, dp(9), dp(9), q);
             }
             @Override public boolean onTouchEvent(MotionEvent e) {
                 float x = e.getX(), y = e.getY();
@@ -185,19 +199,27 @@ public class SearchService extends AccessibilityService {
                     if ((mode & 2) != 0) r.right = Math.min(getWidth(), Math.max(x, r.left + min));
                     if ((mode & 4) != 0) r.top = Math.max(0, Math.min(y, r.bottom - min));
                     if ((mode & 8) != 0) r.bottom = Math.min(getHeight(), Math.max(y, r.top + min));
-                    invalidate();
+                    invalidate(); placeBar(this, r);
                 }
                 px = x; py = y; return true;
             }
         };
         select = overlay(v, sw(), sh(), 0, 0, Gravity.TOP | Gravity.LEFT, 0, 0);
         View b = icon(2, (x, y) -> {
-            if (x < dp(55)) { closeSelect(); if (bubble != null) bubble.show(); return; }
+            if (x < dp(29)) { closeSelect(); if (bubble != null) bubble.show(); return; }
             int[] o = new int[2]; v.getLocationOnScreen(o);
             Rect cut = new Rect((int) r.left + o[0], (int) r.top + o[1], (int) r.right + o[0], (int) r.bottom + o[1]);
             closeSelect(); h.postDelayed(() -> capture(cut), 350);
         });
-        bar = overlay(b, dp(110), dp(60), 0, dp(70), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 30, GREY);
+        bar = overlay(b, dp(58), dp(28), 0, 0, Gravity.TOP | Gravity.LEFT, 14, 0x40FFFFFF);
+        v.post(() -> placeBar(v, r));
+    }
+    void placeBar(View v, RectF r) {
+        if (bar == null || !bar.isShowing()) return;
+        int[] o = new int[2]; v.getLocationOnScreen(o);
+        WindowManager.LayoutParams l = bar.getWindow().getAttributes();
+        l.x = o[0] + (int) r.centerX() - dp(29); l.y = o[1] + (int) r.bottom - dp(35);
+        bar.getWindow().setAttributes(l); bar.getWindow().getDecorView().postInvalidateDelayed(16);
     }
     void toast(String s) { Toast.makeText(this, s, 1).show(); }
     void capture(Rect cut) {
@@ -230,9 +252,11 @@ public class SearchService extends AccessibilityService {
     }
     void showWeb(String q) {
         closeWeb();
-        int w = sw() * p.getInt("window", 75) / 100, ht = sh() * p.getInt("window", 75) / 100;
-        Configuration cf = new Configuration(getResources().getConfiguration()); cf.densityDpi = p.getInt("dpi", 320);
-        page = new WebView(createConfigurationContext(cf));
+        int w = sw() * p.getInt("window2", 77) / 100, ht = (int) Math.min(w * 1.637f, sh() * .75f);
+        Configuration cf = new Configuration(getResources().getConfiguration()); cf.densityDpi = p.getInt("dpi2", 320);
+        cf.uiMode = (cf.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_NO;
+        page = new WebView(new ContextThemeWrapper(createConfigurationContext(cf), android.R.style.Theme_DeviceDefault_Light_NoActionBar));
+        page.setBackgroundColor(Color.WHITE);
         page.getSettings().setJavaScriptEnabled(true); page.getSettings().setDomStorageEnabled(true);
         page.setWebViewClient(new WebViewClient());
         page.loadUrl("https://www.google.com/search?udm=50&q=" + Uri.encode(q));
@@ -241,15 +265,15 @@ public class SearchService extends AccessibilityService {
         // area geser dan sudut resize dibuat tak terlihat supaya bersih seperti foto
         View top = new View(this), left = new View(this), right = new View(this);
         f.addView(top, new FrameLayout.LayoutParams(-1, dp(28)));
-        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(dp(44), dp(44)); cl.setMargins(dp(8), dp(8), 0, 0);
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(dp(33), dp(33)); cl.setMargins(dp(7), dp(7), 0, 0);
         f.addView(icon(3, (x, y) -> closeWeb()), cl);
         f.addView(left, new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.BOTTOM | Gravity.LEFT));
         f.addView(right, new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.BOTTOM | Gravity.RIGHT));
         f.setOutlineProvider(new ViewOutlineProvider() {
-            public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(22)); }
+            public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(12)); }
         });
         f.setClipToOutline(true);
-        web = overlay(f, w, ht, (sw() - w) / 2, (sh() - ht) / 2, Gravity.TOP | Gravity.LEFT, 22, GREY);
+        web = overlay(f, w, ht, (sw() - w) / 2, (int) (sh() * .203f), Gravity.TOP | Gravity.LEFT, 12, Color.WHITE);
         web.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         drag(top, (dx, dy) -> resize(dx, dy, 0, 0));
         drag(left, (dx, dy) -> resize(dx, 0, -dx, dy));
