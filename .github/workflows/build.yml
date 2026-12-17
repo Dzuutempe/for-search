@@ -11,7 +11,8 @@ jobs:
         with: { gradle-version: '8.7' }
       - name: Susun folder
         run: |
-          mkdir -p app/src/main/java/com/khadama/forsearch app/src/main/res/xml app/src/main/res/drawable
+          mkdir -p app/src/main/java/com/khadama/forsearch app/src/main/res/xml app/src/main/res/drawable app/src/main/assets
+          cp ui.html app/src/main/assets/
           cp app.gradle app/build.gradle
           cp AndroidManifest.xml app/src/main/
           cp *.java app/src/main/java/com/khadama/forsearch/
