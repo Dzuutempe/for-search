@@ -7,13 +7,13 @@ import com.google.mlkit.vision.common.InputImage; import com.google.mlkit.vision
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions; import java.io.OutputStream;
 
 public class SearchService extends AccessibilityService {
-    static final int GREY = 0x99555555;
-    Dialog bubble, menu, select, bar, web; WebView page; SharedPreferences p; long last;
+    static final int GREY = 0x5C000000;
+    Dialog bubble, menu, select, bar, web; WebView page; Bitmap frost; SharedPreferences p; long last;
     final Handler h = new Handler(Looper.getMainLooper());
     final SharedPreferences.OnSharedPreferenceChangeListener watch = (s, k) -> showBubble();
 
     @Override protected void onServiceConnected() {
-        p = getSharedPreferences("s", 0); p.registerOnSharedPreferenceChangeListener(watch); showBubble();
+        p = getSharedPreferences("s", 0); p.registerOnSharedPreferenceChangeListener(watch); snap(this::showBubble);
     }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {}
     @Override public void onInterrupt() {}
@@ -41,8 +41,7 @@ public class SearchService extends AccessibilityService {
         Window win = d.getWindow();
         win.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
         GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(radius));
-        win.setBackgroundDrawable(g);
-        if (color != 0) win.setBackgroundBlurRadius(dp(24));
+        win.setBackgroundDrawable(color == 0 ? g : frosted(win, dp(radius), color));
         win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         win.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         WindowManager.LayoutParams l = win.getAttributes();
@@ -52,9 +51,83 @@ public class SearchService extends AccessibilityService {
         win.setAttributes(l); win.getDecorView().setPadding(0, 0, 0, 0);
         d.show(); win.setLayout(w, ht); return d;
     }
-    TextView button(String t, int size, View.OnClickListener c) {
-        TextView v = new TextView(this); v.setText(t); v.setTextSize(size); v.setTextColor(Color.WHITE);
-        v.setGravity(Gravity.CENTER); v.setOnClickListener(c); return v;
+    Drawable frosted(Window win, float radius, int tint) {
+        return new Drawable() {
+            final Paint q = new Paint(Paint.FILTER_BITMAP_FLAG);
+            @Override public void draw(Canvas c) {
+                int[] o = new int[2]; win.getDecorView().getLocationOnScreen(o);
+                Path path = new Path(); path.addRoundRect(new RectF(getBounds()), radius, radius, Path.Direction.CW);
+                c.save(); c.clipPath(path);
+                if (frost != null) c.drawBitmap(frost, null, new Rect(-o[0], -o[1], sw() - o[0], sh() - o[1]), q);
+                else c.drawColor(0xFFCCCCCC);
+                c.drawColor(tint); c.restore();
+            }
+            @Override public void setAlpha(int a) {}
+            @Override public void setColorFilter(ColorFilter cf) {}
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        };
+    }
+    static Bitmap blur(Bitmap full) {
+        Bitmap b = Bitmap.createScaledBitmap(full, full.getWidth() / 8, full.getHeight() / 8, true).copy(Bitmap.Config.ARGB_8888, true);
+        int w = b.getWidth(), ht = b.getHeight(), r = 3;
+        int[] a = new int[w * ht], out = new int[w * ht]; b.getPixels(a, 0, w, 0, 0, w, ht);
+        for (int pass = 0; pass < 4; pass++) {
+            boolean flat = pass % 2 == 0;
+            for (int y = 0; y < ht; y++) for (int x = 0; x < w; x++) {
+                int red = 0, green = 0, blue = 0;
+                for (int k = -r; k <= r; k++) {
+                    int c = a[flat ? y * w + Math.max(0, Math.min(w - 1, x + k)) : Math.max(0, Math.min(ht - 1, y + k)) * w + x];
+                    red += Color.red(c); green += Color.green(c); blue += Color.blue(c);
+                }
+                out[y * w + x] = Color.rgb(red / 7, green / 7, blue / 7);
+            }
+            System.arraycopy(out, 0, a, 0, a.length);
+        }
+        b.setPixels(a, 0, w, 0, 0, w, ht); return b;
+    }
+    void snap(Runnable then) {
+        takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+            public void onSuccess(ScreenshotResult s) {
+                Bitmap hw = Bitmap.wrapHardwareBuffer(s.getHardwareBuffer(), s.getColorSpace());
+                frost = blur(hw.copy(Bitmap.Config.ARGB_8888, false)); s.getHardwareBuffer().close(); then.run();
+            }
+            public void onFailure(int code) { then.run(); }
+        });
+    }
+    // 0 bubble, 1 menu, 2 batal/centang, 3 silang jendela
+    View icon(int type, java.util.function.BiConsumer<Float, Float> tap) {
+        View v = new View(this) {
+            final Paint q = new Paint(1); float tx, ty;
+            void line(Canvas c, float u, float x1, float y1, float x2, float y2) { c.drawLine(x1 * u, y1 * u, x2 * u, y2 * u, q); }
+            void cross(Canvas c, float u, float x, float y, float r) { line(c, u, x - r, y - r, x + r, y + r); line(c, u, x - r, y + r, x + r, y - r); }
+            void lens(Canvas c, float u, float x, float y, float k) {
+                c.drawCircle(x * u, y * u, .147f * k * u, q);
+                line(c, u, x + .105f * k, y + .105f * k, x + .206f * k, y + .206f * k);
+            }
+            @Override protected void onDraw(Canvas c) {
+                float u = type == 2 ? getHeight() : getWidth();
+                q.setColor(Color.WHITE); q.setStyle(Paint.Style.STROKE); q.setStrokeCap(Paint.Cap.ROUND);
+                q.setStrokeWidth(u * (type == 1 ? .018f : type == 2 ? .045f : .04f));
+                if (type == 0) lens(c, u, .47f, .47f, 1.3f);
+                if (type == 1) {
+                    q.setStyle(Paint.Style.FILL); q.setColor(0x66FFFFFF); c.drawCircle(.5f * u, 1.096f * u, .449f * u, q);
+                    q.setStyle(Paint.Style.STROKE); q.setColor(Color.WHITE);
+                    lens(c, u, .467f, 1.063f, 1);
+                    q.setStrokeWidth(u * .026f); cross(c, u, .5f, .37f, .08f);
+                }
+                if (type == 2) {
+                    cross(c, u, .61f, .5f, .11f);
+                    line(c, u, 1.14f, .55f, 1.18f, .62f); line(c, u, 1.18f, .62f, 1.36f, .37f);
+                }
+                if (type == 3) {
+                    q.setStyle(Paint.Style.FILL); q.setColor(0x80303A40); c.drawCircle(u / 2, u / 2, u / 2, q);
+                    q.setStyle(Paint.Style.STROKE); q.setColor(Color.WHITE); q.setStrokeWidth(u * .06f); cross(c, u, .5f, .5f, .14f);
+                }
+            }
+            @Override public boolean onTouchEvent(MotionEvent e) { tx = e.getX(); ty = e.getY(); return super.onTouchEvent(e); }
+            @Override public boolean performClick() { tap.accept(tx, ty); return super.performClick(); }
+        };
+        v.setClickable(true); return v;
     }
     interface Drag { void move(int dx, int dy); }
     void drag(View v, Drag d) {
@@ -70,23 +143,24 @@ public class SearchService extends AccessibilityService {
         close(bubble); bubble = null;
         if (p.getBoolean("hide", false) || p.getBoolean("volume", false)) return;
         int n = dp(p.getInt("bubble", 56));
-        TextView v = button("D", 20, x -> showMenu());
+        View v = icon(0, (x, y) -> showMenu());
         bubble = overlay(v, n, n, 0, sh() / 3, Gravity.TOP | Gravity.LEFT, 60, GREY);
         drag(v, (dx, dy) -> {
             WindowManager.LayoutParams l = bubble.getWindow().getAttributes(); l.x += dx; l.y += dy;
             bubble.getWindow().setAttributes(l);
+            bubble.getWindow().getDecorView().postInvalidateDelayed(16);
         });
     }
     void showMenu() {
         close(menu); closeSelect();
+        snap(this::buildMenu);
+    }
+    void buildMenu() {
+        close(menu);
+        if (bubble != null) bubble.getWindow().getDecorView().invalidate();
         int w = dp(p.getInt("menu", 80));
-        LinearLayout box = new LinearLayout(this); box.setOrientation(1);
-        box.addView(button("✕", 22, v -> close(menu)), w, w);
-        TextView s = button("⌕", 40, v -> { close(menu); showSelect(); });
-        GradientDrawable c = new GradientDrawable(); c.setShape(1); c.setColor(0x66FFFFFF); s.setBackground(c);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w * 9 / 10, w * 9 / 10);
-        lp.setMargins(w / 20, 0, w / 20, w / 20); box.addView(s, lp);
-        menu = overlay(box, w, w * 2, dp(8), 0, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 100, GREY);
+        View m = icon(1, (x, y) -> { close(menu); if (y > w * .62f) showSelect(); });
+        menu = overlay(m, w, (int) (w * 1.6f), dp(8), 0, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 100, GREY);
     }
     void showSelect() {
         if (bubble != null) bubble.hide();
@@ -95,7 +169,7 @@ public class SearchService extends AccessibilityService {
         View v = new View(this) {
             final Paint q = new Paint(1); int mode; float px, py;
             @Override protected void onDraw(Canvas c) {
-                q.setStyle(Paint.Style.STROKE); q.setStrokeWidth(dp(5)); q.setColor(0xAA666666);
+                q.setStyle(Paint.Style.STROKE); q.setStrokeWidth(dp(4)); q.setColor(0x5C000000);
                 c.drawRoundRect(r, dp(14), dp(14), q);
             }
             @Override public boolean onTouchEvent(MotionEvent e) {
@@ -117,14 +191,13 @@ public class SearchService extends AccessibilityService {
             }
         };
         select = overlay(v, sw(), sh(), 0, 0, Gravity.TOP | Gravity.LEFT, 0, 0);
-        LinearLayout b = new LinearLayout(this);
-        b.addView(button("✕", 24, x -> { closeSelect(); if (bubble != null) bubble.show(); }), dp(70), dp(60));
-        b.addView(button("✓", 28, x -> {
+        View b = icon(2, (x, y) -> {
+            if (x < dp(55)) { closeSelect(); if (bubble != null) bubble.show(); return; }
             int[] o = new int[2]; v.getLocationOnScreen(o);
             Rect cut = new Rect((int) r.left + o[0], (int) r.top + o[1], (int) r.right + o[0], (int) r.bottom + o[1]);
             closeSelect(); h.postDelayed(() -> capture(cut), 350);
-        }), dp(70), dp(60));
-        bar = overlay(b, dp(140), dp(60), 0, dp(70), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 40, GREY);
+        });
+        bar = overlay(b, dp(110), dp(60), 0, dp(70), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 30, GREY);
     }
     void toast(String s) { Toast.makeText(this, s, 1).show(); }
     void capture(Rect cut) {
@@ -164,14 +237,19 @@ public class SearchService extends AccessibilityService {
         page.setWebViewClient(new WebViewClient());
         page.loadUrl("https://www.google.com/search?udm=50&q=" + Uri.encode(q));
         FrameLayout f = new FrameLayout(this);
-        FrameLayout.LayoutParams body = new FrameLayout.LayoutParams(-1, -1); body.setMargins(dp(6), dp(40), dp(6), dp(30));
-        f.addView(page, body);
-        TextView top = button("━━", 14, null); f.addView(top, new FrameLayout.LayoutParams(-1, dp(40)));
-        f.addView(button("✕", 20, v -> closeWeb()), new FrameLayout.LayoutParams(dp(44), dp(40)));
-        TextView left = button("◣", 16, null), right = button("◢", 16, null);
-        f.addView(left, new FrameLayout.LayoutParams(dp(40), dp(30), Gravity.BOTTOM | Gravity.LEFT));
-        f.addView(right, new FrameLayout.LayoutParams(dp(40), dp(30), Gravity.BOTTOM | Gravity.RIGHT));
-        web = overlay(f, w, ht, (sw() - w) / 2, (sh() - ht) / 2, Gravity.TOP | Gravity.LEFT, 24, GREY);
+        f.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        // area geser dan sudut resize dibuat tak terlihat supaya bersih seperti foto
+        View top = new View(this), left = new View(this), right = new View(this);
+        f.addView(top, new FrameLayout.LayoutParams(-1, dp(28)));
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(dp(44), dp(44)); cl.setMargins(dp(8), dp(8), 0, 0);
+        f.addView(icon(3, (x, y) -> closeWeb()), cl);
+        f.addView(left, new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.BOTTOM | Gravity.LEFT));
+        f.addView(right, new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.BOTTOM | Gravity.RIGHT));
+        f.setOutlineProvider(new ViewOutlineProvider() {
+            public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(22)); }
+        });
+        f.setClipToOutline(true);
+        web = overlay(f, w, ht, (sw() - w) / 2, (sh() - ht) / 2, Gravity.TOP | Gravity.LEFT, 22, GREY);
         web.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         drag(top, (dx, dy) -> resize(dx, dy, 0, 0));
         drag(left, (dx, dy) -> resize(dx, 0, -dx, dy));

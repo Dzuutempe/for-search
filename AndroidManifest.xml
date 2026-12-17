@@ -1,7 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET"/>
   <application android:label="for search" android:icon="@drawable/icon">
-    <activity android:name=".MainActivity" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr"/>
+    <activity android:name=".MainActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <service android:name=".SearchService" android:exported="true" android:label="for search" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
