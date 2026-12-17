@@ -20,7 +20,7 @@ input{appearance:none;flex:none;margin:0}
 button{width:100%;border:0;border-radius:26px;padding:17px;background:#fff;color:#222;font:600 15px system-ui}
 button:active{opacity:.7}
 </style>
-<header><i>D</i><div><h1>for search</h1><small>by khadama</small></div></header>
+<header><i><svg viewBox="28 28 56 56" width="38" height="38" fill="#ffffff38" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M39,34H52C66,34 74,42 74,53C74,64 66,72 52,72H39Z"/><path d="M68 68L76 76"/></svg></i><div><h1>for search</h1><small>by khadama</small></div></header>
 <button onclick="A.access()">Atur izin aksesibilitas</button>
 <h2>Mode</h2><div class="c" id="t"></div>
 <h2>Ukuran</h2><div class="c" id="r"></div>
@@ -28,7 +28,7 @@ button:active{opacity:.7}
 [['hide','Sembunyikan bubble'],['volume','Volume tekan 2x'],['up','Pakai volume atas'],['photo','Cari sebagai foto']].forEach(([k,n])=>{
  t.insertAdjacentHTML('beforeend',`<label>${n}<input type="checkbox" id="${k}"></label>`);
  const e=document.getElementById(k);e.checked=A.flag(k);e.onchange=()=>A.setFlag(k,e.checked)});
-[['bubble','Bubble',36,90,56],['menu','Menu bubble',60,120,80],['circle2','Circle to search',30,95,90],['window2','Jendela',40,95,77],['dpi2','DPI jendela',160,560,320]].forEach(([k,n,a,z,d])=>{
+[['bubble','Bubble',36,90,56],['menu','Menu bubble',60,120,80],['circle3','Circle to search',30,95,94],['window2','Jendela',40,95,77],['dpi2','DPI jendela',160,560,320]].forEach(([k,n,a,z,d])=>{
  r.insertAdjacentHTML('beforeend',`<div class="s"><label>${n}<b id="v${k}"></b></label><input type="range" id="${k}" min="${a}" max="${z}"></div>`);
  const e=document.getElementById(k),o=document.getElementById('v'+k);e.value=o.textContent=A.num(k,d);
  e.oninput=()=>o.textContent=e.value;e.onchange=()=>A.setNum(k,+e.value)});

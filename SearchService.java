@@ -116,10 +116,9 @@ public class SearchService extends AccessibilityService {
                     q.setStrokeWidth(u * .026f); cross(c, u, .5f, .37f, .08f);
                 }
                 if (type == 2) {
-                    q.setStyle(Paint.Style.FILL); q.setColor(0xA6404040); c.drawCircle(1.53f * u, .5f * u, .54f * u, q);
-                    q.setStyle(Paint.Style.STROKE); q.setColor(Color.WHITE); q.setStrokeWidth(u * .065f);
-                    cross(c, u, .55f, .5f, .13f);
-                    line(c, u, 1.37f, .5f, 1.48f, .63f); line(c, u, 1.48f, .63f, 1.7f, .36f);
+                    q.setStrokeWidth(u * .045f);
+                    cross(c, u, .6f, .49f, .12f);
+                    line(c, u, 1.07f, .5f, 1.15f, .59f); line(c, u, 1.15f, .59f, 1.33f, .38f);
                 }
                 if (type == 3) {
                     // buram asli: isi halaman di belakang tombol diperkecil lalu dibesarkan lagi
@@ -178,13 +177,19 @@ public class SearchService extends AccessibilityService {
     void showSelect() {
         if (bubble != null) bubble.hide();
         // ukuran dan posisi awal diukur dari screenshot contoh
-        float bw = sw() * p.getInt("circle2", 90) / 100f, left = (sw() - bw) / 2, top = sh() * .079f;
-        RectF r = new RectF(left, top, left + bw, top + Math.min(bw * 1.15f, sh() * .85f));
+        float bw = sw() * p.getInt("circle3", 94) / 100f, left = (sw() - bw) / 2, top = sh() * .056f;
+        RectF r = new RectF(left, top, left + bw, top + Math.min(bw * 1.07f, sh() * .85f));
         View v = new View(this) {
             final Paint q = new Paint(1); int mode; float px, py;
             @Override protected void onDraw(Canvas c) {
-                q.setStyle(Paint.Style.STROKE); q.setStrokeWidth(dp(3)); q.setColor(0xA6FFFFFF);
-                c.drawRoundRect(r, dp(9), dp(9), q);
+                q.setStyle(Paint.Style.STROKE); q.setStrokeWidth(dp(2.5f));
+                if (frost != null) { // garis buram: diisi versi buram layar di belakangnya
+                    int[] o = new int[2]; getLocationOnScreen(o);
+                    Matrix m = new Matrix(); m.setScale((float) sw() / frost.getWidth(), (float) sh() / frost.getHeight()); m.postTranslate(-o[0], -o[1]);
+                    BitmapShader bs = new BitmapShader(frost, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); bs.setLocalMatrix(m);
+                    q.setColor(Color.BLACK); q.setShader(bs); c.drawRoundRect(r, dp(10), dp(10), q); q.setShader(null);
+                }
+                q.setColor(0x66FFFFFF); c.drawRoundRect(r, dp(10), dp(10), q);
             }
             @Override public boolean onTouchEvent(MotionEvent e) {
                 float x = e.getX(), y = e.getY();
@@ -206,19 +211,19 @@ public class SearchService extends AccessibilityService {
         };
         select = overlay(v, sw(), sh(), 0, 0, Gravity.TOP | Gravity.LEFT, 0, 0);
         View b = icon(2, (x, y) -> {
-            if (x < dp(29)) { closeSelect(); if (bubble != null) bubble.show(); return; }
+            if (x < dp(32.5f)) { closeSelect(); if (bubble != null) bubble.show(); return; }
             int[] o = new int[2]; v.getLocationOnScreen(o);
             Rect cut = new Rect((int) r.left + o[0], (int) r.top + o[1], (int) r.right + o[0], (int) r.bottom + o[1]);
             closeSelect(); h.postDelayed(() -> capture(cut), 350);
         });
-        bar = overlay(b, dp(58), dp(28), 0, 0, Gravity.TOP | Gravity.LEFT, 14, 0x40FFFFFF);
+        bar = overlay(b, dp(65), dp(36), 0, 0, Gravity.TOP | Gravity.LEFT, 18, 0x99404040);
         v.post(() -> placeBar(v, r));
     }
     void placeBar(View v, RectF r) {
         if (bar == null || !bar.isShowing()) return;
         int[] o = new int[2]; v.getLocationOnScreen(o);
         WindowManager.LayoutParams l = bar.getWindow().getAttributes();
-        l.x = o[0] + (int) r.centerX() - dp(29); l.y = o[1] + (int) r.bottom - dp(35);
+        l.x = o[0] + (int) r.centerX() - dp(32.5f); l.y = o[1] + (int) r.bottom - dp(42);
         bar.getWindow().setAttributes(l); bar.getWindow().getDecorView().postInvalidateDelayed(16);
     }
     void toast(String s) { Toast.makeText(this, s, 1).show(); }
